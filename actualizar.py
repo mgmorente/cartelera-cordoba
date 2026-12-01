@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 """Actualiza la cartelera de los teatros de Córdoba.
 
-Lee la venta de convenios (Janto) para fechas, precios y entradas libres, y la
-web oficial (teatrocordoba.es) solo para las obras que aún no tienen ficha.
+Fuentes:
+  - Gran Teatro y Teatro Góngora: venta de convenios (Janto) para fechas, precios
+    y entradas libres; teatrocordoba.es solo para las obras que aún no tienen ficha.
+  - Teatro Avanti: su web (teatroavanti.com) para fechas, horas y precios. No
+    publica entradas libres.
 
 Genera:
   index.html              la página (la que sirve GitHub Pages)
@@ -34,11 +37,13 @@ JANTO = 'https://conveniosteatrocordoba.janto.es'
 PORTADA = JANTO + '/janto/main.php'
 GATEWAY = JANTO + '/repositorios/repo43r12/public/cgi/Gateway.php'
 OFICIAL = 'https://teatrocordoba.es'
+AVANTI = 'https://www.teatroavanti.com'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) cartelera-personal'
 DIAS_NUEVO = 14          # días que una obra recién aparecida luce la etiqueta «Nuevo»
 ID_NO_ES_OBRA = {'4034'}  # «Consulte sus entradas»
 
-SALA = {'GTG': ('Teatro Góngora', 'C/ Jesús y María, 10'), 'GTC': ('Gran Teatro', 'Avda. del Gran Capitán, 3')}
+SALA = {'GTG': ('Teatro Góngora', 'C/ Jesús y María, 10'), 'GTC': ('Gran Teatro', 'Avda. del Gran Capitán, 3'),
+        'AVA': ('Teatro Avanti', 'C/ María Auxiliadora')}
 CICLO = {'NAVIDAD': 'Navidad', 'TEATRO': '', 'TEATRO CLÁSICO': 'Teatro clásico', 'CICLO MUJER': 'Ciclo Mujer',
          'CICLO VAMOS AL TEATRO': 'Vamos al teatro', 'CICLO ANDALUCES DE AHORA': 'Andaluces de ahora',
          'LÍRICA-ÓPERA': 'Lírica-Ópera'}
@@ -240,20 +245,138 @@ def titulo_bonito(s):
     return s[:1].upper() + s[1:].lower() if s.isupper() else s
 
 
+# ---------------------------------------------------------------- Teatro Avanti
+
+MINUSCULAS = {'a', 'al', 'con', 'de', 'del', 'el', 'en', 'la', 'las', 'los', 'para', 'por', 'que', 'un', 'una', 'y'}
+
+
+def titulo_capitalizado(s):
+    pal = s.strip().lower().split()
+    return ' '.join(w if (i and w in MINUSCULAS) else w[:1].upper() + w[1:] for i, w in enumerate(pal))
+
+
+def texto_plano(t):
+    b = t[t.find('<body'):]
+    b = re.sub(r'<script.*?</script>|<style.*?</style>', '', b, flags=re.S)
+    x = html.unescape(re.sub(r'<[^>]+>', '\n', b))
+    x = re.sub(r'[ \t\xa0]+', ' ', x)
+    return re.sub(r'\s*\n\s*', '\n', x)
+
+
+def lee_avanti():
+    """Devuelve {'av<id>': {...}} con los eventos anunciados en la web del Teatro Avanti."""
+    ids, pagina = [], 1
+    while pagina <= 8:
+        t = pide('%s/es/events/index?pastevents=false&page=%d' % (AVANTI, pagina))
+        nuevos = [i for i in dict.fromkeys(re.findall(r'/events/view/(\d+)', t)) if i not in ids]
+        if not nuevos:
+            break
+        ids += nuevos
+        pagina += 1
+        time.sleep(0.3)
+    obras = {}
+    for i in ids:
+        try:
+            o = lee_evento_avanti(i)
+        except Exception as e:
+            print('  aviso: no pude leer el evento %s del Avanti: %s' % (i, e))
+            continue
+        if o:
+            obras['av' + i] = o
+        time.sleep(0.3)
+    return obras
+
+
+def lee_evento_avanti(i):
+    url = '%s/es/events/view/%s/evento' % (AVANTI, i)
+    t = pide(url)
+    x = texto_plano(t)
+    m = re.search(r'<meta property="og:title" content="([^"]*)"', t)
+    completo = limpio(m.group(1)) if m else ''
+    z = x.find('Añadir al Calendario')
+    cal = re.search(r'(\d\d)-(\d\d)-(\d{4}) (\d\d):(\d\d)', x[z:z + 200]) if z >= 0 else None
+    if not completo or not cal:
+        return None
+    mes, dia, anio, hh, mm = cal.groups()
+    # «TÍTULO - Artista - Viernes 15 Enero (20:30 h) Público Adulto»
+    partes = [p.strip() for p in completo.split(' - ')]
+    cola = partes[-1] if len(partes) > 1 and re.search(r'\d{1,2}:\d\d|P[úu]blico', partes[-1], re.I) else ''
+    if cola:
+        partes = partes[:-1]
+    horas = re.findall(r'(\d{1,2}):(\d\d)', cola) or [(hh, mm)]
+    if re.search(r'familiar|infantil', cola, re.I):
+        publico = 'Familiar'
+    else:
+        publico = 'Adultos' if re.search(r'adulto', cola, re.I) else ('Todos los públicos' if re.search(r'todos', cola, re.I) else 'Sin clasificar')
+    a = x.find('\nEventos\n/\n')
+    cuerpo = x[a + 11:z] if a >= 0 else x[:z]
+    cuerpo = cuerpo.split('* En caso de suspensi')[0]
+    precios = []
+    lineas = cuerpo.split('\n')
+    for n, l in enumerate(lineas):
+        pm = re.fullmatch(r'(.*?)(\d+(?:[.,]\d+)?) ?€', l.strip())
+        if not pm:
+            continue
+        etq = pm.group(1).strip(' :') or (lineas[n - 1].strip(' :') if n else '')
+        if len(etq) > 40 or re.search(r'DTO|%', etq):
+            continue
+        precios.append((etq or 'Entrada', int(round(float(pm.group(2).replace(',', '.')) * 100))))
+    zonas = [{'n': e[:1].upper() + e[1:], 'min': c, 'max': c, 'disp': None} for e, c in precios]
+    cents = [c for _, c in precios]
+    ses = [{'fecha': '%s-%s-%sT%02d:%s:00' % (anio, mes, dia, int(h), mi), 'min': min(cents) if cents else None,
+            'max': max(cents) if cents else None, 'disp': None, 'total': None, 'zonas': zonas, 'dtos': [], 'pctConv': 0}
+           for h, mi in dict.fromkeys(horas)]
+    dur = re.search(r"(\d{2,3}) ?(?:min|')", cuerpo, re.I)
+    clave = [w for w in sin_tildes(' '.join(partes)).split() if len(w) > 3]
+    # enlaces de compra: el teatro a veces deja el de otro evento, así que en los de
+    # Entradium se exige que la dirección contenga una palabra del título
+    compra = [h for h in dict.fromkeys(re.findall(r'href="(https?://[^"]+)"[^>]*>(?:\s|<[^>]+>|&\w+;)*[^<]{0,12}COMPRAR', t, re.I))
+              if 'entradium.com' not in h or not clave or any(w in h.lower() for w in clave)]
+    desc = cuerpo.split('€')[-1] if '€' in cuerpo else cuerpo
+    tx = sin_tildes(cuerpo)
+    generos = ['Familiar'] if publico == 'Familiar' else []
+    if re.search(r'monologo|comic|humor|comedia|chiste|risa', tx):
+        generos.append('Comedia')
+    if re.search(r'musical|concierto|cancion', tx) and 'Comedia' not in generos:
+        generos.append('Música')
+    return {'nombre': completo, 'rec': 'AVA', 'tipo': '', 'desc': [], 'sesiones': ses,
+            'auto': {'titulo': titulo_capitalizado(partes[0]), 'sub': ' · '.join(partes[1:]),
+                     'generos': generos or ['Sin clasificar'], 'publico': publico, 'edad': '', 'autor': '',
+                     'direccion': '', 'compania': '', 'reparto': [], 'equipo': [],
+                     'duracion': int(dur.group(1)) if dur else None,
+                     'img': '%s/es/events/getlargeimage?id=%s&w=870' % (AVANTI, i), 'urlOficial': url,
+                     'urlDossier': '', 'urlCompra': '', 'precioOficial': '',
+                     'urlConvenio': compra[0] if compra else url, 'etqCompra': 'Comprar entradas',
+                     'texto': desc.strip()}}
+
+
 # ---------------------------------------------------------------- montaje
 
 def monta(janto, fichas, estado, hoy):
     pendientes = lee_json('pendientes.json', {})
     obras, nuevas = [], []
-    primera_vez = not estado.get('vistos')
     vistos = estado.setdefault('vistos', {})
+    # la primera vez que se lee una fuente no se avisa de todo su catálogo
+    estrena = {True: not any(k.startswith('av') for k in vistos),
+               False: not any(not k.startswith('av') for k in vistos)}
     for eid, j in janto.items():
+        es_avanti = eid.startswith('av')
         if eid not in vistos:
-            vistos[eid] = {'nombre': j['nombre'], 'desde': None if primera_vez else hoy}
-            if not primera_vez:
+            vistos[eid] = {'nombre': j['nombre'], 'desde': None if estrena[es_avanti] else hoy}
+            if not estrena[es_avanti]:
                 nuevas.append(eid)
         f = fichas.get(eid)
-        if not f:
+        if es_avanti:
+            auto = dict(j['auto'])
+            texto = auto.pop('texto', '')
+            if f:
+                pendientes.pop(eid, None)
+                f = dict(auto, **f)
+            else:
+                pendientes[eid] = {'nombre': j['nombre'], 'urlOficial': auto['urlOficial'], 'texto': texto}
+                f = dict(auto, resumen='Evento recién anunciado: todavía no tiene resumen. '
+                                       'Mira la ficha del teatro para saber de qué va.')
+        elif not f:
             p = pendientes.get(eid)
             if not p or not p.get('urlOficial'):
                 p = busca_oficial(eid, j['nombre'])
@@ -273,13 +396,13 @@ def monta(janto, fichas, estado, hoy):
         desde = vistos[eid].get('desde')
         o.update(id=eid, sala=SALA.get(j['rec'], (j['rec'], ''))[0], direccionSala=SALA.get(j['rec'], ('', ''))[1],
                  ciclo=CICLO.get(j['tipo'], j['tipo'].capitalize()), sesiones=j['sesiones'],
-                 urlConvenio='%s?Nivel=Evento&idEvento=%s&idRecinto=%s' % (PORTADA, eid, j['rec']),
+                 urlConvenio=o.get('urlConvenio') or '%s?Nivel=Evento&idEvento=%s&idRecinto=%s' % (PORTADA, eid, j['rec']),
                  nuevo=bool(desde) and (datetime.date.fromisoformat(hoy) - datetime.date.fromisoformat(desde)).days <= DIAS_NUEVO)
-        gen = [s for s in j['sesiones'] if not s.get('escolar') and s.get('min') is not None]
+        gen = [s for s in j['sesiones'] if not s.get('escolar') and (es_avanti or s.get('min') is not None)]
         if not gen:
             continue
         nums = [int(v) * 100 for v in re.findall(r'(\d+)\s*(?:€|a\b)', o.get('precioOficial') or '')]
-        if nums and (min(nums) != min(s['min'] for s in gen) or max(nums) != max(s['max'] for s in gen)):
+        if nums and not es_avanti and (min(nums) != min(s['min'] for s in gen) or max(nums) != max(s['max'] for s in gen)):
             o['avisoPrecio'] = ('Ojo: la web oficial y el sistema de venta no coinciden en el precio de esta obra. '
                                 'La tabla muestra el del sistema de venta, que es el que se cobra.')
         obras.append(o)
@@ -305,15 +428,28 @@ def main():
     if len(janto) < 3:
         print('ERROR: la venta de convenios devolvió %d obras; no toco la página.' % len(janto))
         return 2
+    try:
+        avanti = lee_avanti()
+        if not avanti:
+            raise RuntimeError('la web no lista ningún evento')
+        guarda_json('avanti_cache.json', avanti)
+    except Exception as e:
+        avanti = lee_json('avanti_cache.json', {})
+        print('  aviso: no pude leer el Teatro Avanti (%s); uso los %d eventos de la última vez.' % (e, len(avanti)))
+    ahora_iso = ahora.strftime('%Y-%m-%dT%H:%M')
+    for k, v in avanti.items():
+        if any(s['fecha'] >= ahora_iso for s in v['sesiones']):
+            janto[k] = v
     fichas = lee_json('fichas.json', {})
     estado = lee_json('estado.json', {})
     antes = estado.get('ultima', {})
     obras, nuevas, pendientes = monta(janto, fichas, estado, hoy)
 
-    ahora_d = {o['id']: {'titulo': o['titulo'], 'disp': sum(s['disp'] for s in o['sesiones']),
+    ahora_d = {o['id']: {'titulo': o['titulo'], 'sala': o['sala'],
+                         'disp': None if any(s['disp'] is None for s in o['sesiones']) else sum(s['disp'] for s in o['sesiones']),
                          'fechas': sorted(s['fecha'] for s in o['sesiones'])} for o in obras}
     nov = {'fecha': ahora.strftime('%Y-%m-%d %H:%M'), 'total': len(obras),
-           'nuevas': [{'id': i, 'titulo': ahora_d[i]['titulo'], 'fechas': ahora_d[i]['fechas']} for i in nuevas if i in ahora_d],
+           'nuevas': [{'id': i, 'titulo': ahora_d[i]['titulo'], 'sala': ahora_d[i]['sala'], 'fechas': ahora_d[i]['fechas']} for i in nuevas if i in ahora_d],
            'retiradas': [v['titulo'] for i, v in antes.items() if i not in ahora_d],
            'agotadas': [v['titulo'] for i, v in ahora_d.items() if v['disp'] == 0 and antes.get(i, {}).get('disp', 1) > 0],
            'cambio_fechas': [v['titulo'] for i, v in ahora_d.items() if i in antes and antes[i].get('fechas') != v['fechas']],
@@ -331,7 +467,7 @@ def main():
     print('Cartelera actualizada: %d espectáculos.' % len(obras))
     print('NUEVAS: %d' % len(nov['nuevas']))
     for n in nov['nuevas']:
-        print('  + %s (%s)' % (n['titulo'], ', '.join(f[:16].replace('T', ' ') for f in n['fechas'])))
+        print('  + %s · %s (%s)' % (n['titulo'], n['sala'], ', '.join(f[:16].replace('T', ' ') for f in n['fechas'])))
     for clave, texto in (('retiradas', 'Ya no están a la venta'), ('agotadas', 'Se han agotado'), ('cambio_fechas', 'Cambian de fechas')):
         if nov[clave]:
             print('%s: %s' % (texto, '; '.join(nov[clave])))

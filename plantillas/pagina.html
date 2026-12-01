@@ -133,7 +133,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <body>
 <header class="top">
   <h1>Cartelera · Teatros de Córdoba</h1>
-  <p>Gran Teatro y Teatro Góngora, espectáculos a la venta en la web de convenios del IMAE. Datos del <span id="fechaDatos"></span>. <span class="noof">Guía personal, no oficial</span></p>
+  <p>Gran Teatro, Teatro Góngora y Teatro Avanti: todo lo que hay a la venta. Datos del <span id="fechaDatos"></span>. <span class="noof">Guía personal, no oficial</span></p>
 </header>
 <div class="bar"><div class="bar-in">
   <div class="row">
@@ -158,7 +158,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div id="lista"></div>
 </main>
 <footer>
-  <p>Esta página no es del IMAE ni de los teatros: es una guía personal hecha con sus datos públicos. Fechas, horarios, precios y entradas disponibles: sistema de venta de convenios (Janto). Argumento, reparto y duración: resumidos de la web oficial teatrocordoba.es. Los precios «con convenio» son orientativos: aplican el descuento máximo de tu colectivo y se confirman al comprar. No se admite la entrada a menores de 5 años salvo en los espectáculos infantiles.</p>
+  <p>Esta página no es del IMAE, del Teatro Avanti ni de ningún teatro: es una guía personal hecha con sus datos públicos. Gran Teatro y Teatro Góngora: fechas, precios y entradas libres del sistema de venta de convenios (Janto); argumento y reparto resumidos de teatrocordoba.es. Teatro Avanti: datos de teatroavanti.com, que no publica las entradas libres. Los precios «con convenio» son orientativos: aplican el descuento máximo de tu colectivo y se confirman al comprar. No se admite la entrada a menores de 5 años salvo en los espectáculos infantiles.</p>
 </footer>
 <dialog id="dlg" aria-labelledby="dTitulo"><div id="dCont"></div></dialog>
 
@@ -190,12 +190,14 @@ OBRAS.forEach(function(o){
   var fut = o.gen.filter(function(s){return s.d>=HOY});
   o.prox = fut[0] || o.gen[o.gen.length-1];
   o.pasada = !fut.length;
-  o.min = Math.min.apply(null,o.gen.map(function(s){return s.min}));
-  o.max = Math.max.apply(null,o.gen.map(function(s){return s.max}));
-  o.minConv = Math.min.apply(null,o.gen.map(function(s){return s.minConv||s.min}));
-  o.disp = o.gen.reduce(function(a,s){return a+s.disp},0);
-  o.total = o.gen.reduce(function(a,s){return a+s.total},0);
-  o.pct = o.total? o.disp/o.total : 0;
+  var conPrecio = o.gen.filter(function(s){return s.min!=null});
+  o.min = conPrecio.length? Math.min.apply(null,conPrecio.map(function(s){return s.min})) : null;
+  o.max = conPrecio.length? Math.max.apply(null,conPrecio.map(function(s){return s.max})) : null;
+  o.minConv = conPrecio.length? Math.min.apply(null,conPrecio.map(function(s){return s.minConv||s.min})) : null;
+  o.sinAforo = o.gen.some(function(s){return s.total==null});
+  o.disp = o.gen.reduce(function(a,s){return a+(s.disp||0)},0);
+  o.total = o.gen.reduce(function(a,s){return a+(s.total||0)},0);
+  o.pct = o.sinAforo? 2 : (o.total? o.disp/o.total : 0);
   o.mes = o.prox.d.getFullYear()+'-'+('0'+(o.prox.d.getMonth()+1)).slice(-2);
   o.texto = norm([o.titulo,o.sub,o.autor,o.direccion,o.compania,o.resumen,o.ciclo,o.generos.join(' '),o.reparto.map(function(r){return r[0]+' '+r[1]}).join(' ')].join(' '));
 });
@@ -249,13 +251,16 @@ function filtra(){
     if(E.pub.length && E.pub.indexOf(o.publico)<0) return false;
     return true;
   });
-  var ord = {fecha:function(a,b){return a.prox.d-b.prox.d}, precio:function(a,b){return a.min-b.min||a.prox.d-b.prox.d},
+  var ord = {fecha:function(a,b){return a.prox.d-b.prox.d}, precio:function(a,b){return (a.min==null?1e9:a.min)-(b.min==null?1e9:b.min)||a.prox.d-b.prox.d},
     disp:function(a,b){return a.pct-b.pct}, titulo:function(a,b){return a.titulo.localeCompare(b.titulo,'es')}};
   return l.sort(ord[E.orden]||ord.fecha);
 }
-function estadoDisp(o){ if(o.disp<=0) return ['bad','Agotado']; if(o.pct<0.1) return ['bad','Últimas '+o.disp]; if(o.pct<0.3) return ['warn','Quedan '+o.disp]; return ['','']; }
-function fechasCortas(o){
-  return o.gen.map(function(s){return s.d.getDate()+' '+MES3[s.d.getMonth()]}).join(' y ');
+function estadoDisp(o){ if(o.sinAforo) return ['','']; if(o.disp<=0) return ['bad','Agotado']; if(o.pct<0.1) return ['bad','Últimas '+o.disp]; if(o.pct<0.3) return ['warn','Quedan '+o.disp]; return ['','']; }
+function cuando(o){
+  var dias=[], horas=[];
+  o.gen.forEach(function(s){ var d=s.d.getDate()+' '+MES3[s.d.getMonth()], h=hora(s.d).replace(' h','');
+    if(dias.indexOf(d)<0) dias.push(d); if(horas.indexOf(h)<0) horas.push(h); });
+  return (dias.length>1? dias.join(' y ')+' · ' : '')+horas.join(' y ')+' h';
 }
 function tarjeta(o){
   var d=o.prox.d, st=estadoDisp(o);
@@ -265,11 +270,11 @@ function tarjeta(o){
       (st[1]?'<span class="badge '+st[0]+'">'+st[1]+'</span>':'')+'</div>'+
     '<div class="body"><h3>'+esc(o.titulo)+'</h3>'+
       (o.sub?'<p class="sub">'+esc(o.sub)+'</p>':'')+
-      '<p class="meta"><span>'+(o.gen.length>1? esc(fechasCortas(o))+' · ':'')+hora(d)+'</span><span>'+esc(o.sala)+'</span>'+(o.duracion?'<span>'+dur(o.duracion)+'</span>':'')+'</p>'+
-      '<p class="meta"><span class="precio">'+rango(o.min,o.max)+'</span>'+(o.minConv<o.min?'<span class="conv">convenio desde '+eur(o.minConv)+'</span>':'')+'</p>'+
+      '<p class="meta"><span>'+esc(cuando(o))+'</span><span>'+esc(o.sala)+'</span>'+(o.duracion?'<span>'+dur(o.duracion)+'</span>':'')+'</p>'+
+      '<p class="meta"><span class="precio">'+rango(o.min,o.max)+'</span>'+(o.minConv!=null && o.minConv<o.min?'<span class="conv">convenio desde '+eur(o.minConv)+'</span>':'')+'</p>'+
       '<p class="res">'+esc(o.resumen)+'</p>'+
-      '<div class="meter '+st[0]+'" title="Entradas libres"><i style="width:'+Math.round(o.pct*100)+'%"></i></div>'+
-      '<span class="disp">'+o.disp+' de '+o.total+' entradas libres</span>'+
+      (o.sinAforo? '' : '<div class="meter '+st[0]+'" title="Entradas libres"><i style="width:'+Math.round(o.pct*100)+'%"></i></div>'+
+      '<span class="disp">'+o.disp+' de '+o.total+' entradas libres</span>')+
       '<div class="tags">'+(o.nuevo?'<span class="tag nuevo">Nuevo</span>':'')+o.generos.map(function(g){return '<span class="tag">'+esc(g)+'</span>'}).join('')+(o.ciclo?'<span class="tag ciclo">'+esc(o.ciclo)+'</span>':'')+(o.edad?'<span class="tag ciclo">'+esc(o.edad)+'</span>':'')+'</div>'+
     '</div></button>';
 }
@@ -284,7 +289,7 @@ function pinta(){
     filas.sort(function(a,b){return a[0].d-b[0].d});
     h='<div class="scroll-x"><table class="agenda"><thead><tr><th>Fecha</th><th>Hora</th><th>Espectáculo</th><th>Sala</th><th>Género</th><th>Duración</th><th>Precio</th><th>Libres</th></tr></thead><tbody>'+
       filas.map(function(f){ var s=f[0],o=f[1];
-        return '<tr class="fila" data-id="'+o.id+'" tabindex="0"><td class="num">'+DIAS[s.d.getDay()].slice(0,3)+' '+s.d.getDate()+' '+MES3[s.d.getMonth()]+' '+String(s.d.getFullYear()).slice(2)+'</td><td class="num">'+hora(s.d)+'</td><td><b>'+esc(o.titulo)+'</b>'+(s.escolar?' <span class="nota">(función para institutos)</span>':'')+'<br><span class="nota">'+esc(o.sub||'')+'</span></td><td>'+esc(o.sala)+'</td><td>'+esc(o.generos.join(', '))+'</td><td class="num">'+(dur(o.duracion)||'—')+'</td><td class="num">'+(s.escolar?'—':rango(s.min,s.max))+'</td><td class="num">'+(s.escolar?'—':s.disp+' / '+s.total)+'</td></tr>'; }).join('')+
+        return '<tr class="fila" data-id="'+o.id+'" tabindex="0"><td class="num">'+DIAS[s.d.getDay()].slice(0,3)+' '+s.d.getDate()+' '+MES3[s.d.getMonth()]+' '+String(s.d.getFullYear()).slice(2)+'</td><td class="num">'+hora(s.d)+'</td><td><b>'+esc(o.titulo)+'</b>'+(s.escolar?' <span class="nota">(función para institutos)</span>':'')+'<br><span class="nota">'+esc(o.sub||'')+'</span></td><td>'+esc(o.sala)+'</td><td>'+esc(o.generos.join(', '))+'</td><td class="num">'+(dur(o.duracion)||'—')+'</td><td class="num">'+(s.escolar?'—':rango(s.min,s.max))+'</td><td class="num">'+(s.escolar||s.total==null?'—':s.disp+' / '+s.total)+'</td></tr>'; }).join('')+
       '</tbody></table></div>';
   } else if(E.orden==='fecha'){
     var mes=''; l.forEach(function(o){ if(o.mes!==mes){ if(mes) h+='</div>'; mes=o.mes; var p=mes.split('-'); h+='<h2 class="mes">'+MESES[+p[1]-1]+' '+p[0]+'</h2><div class="grid">'; } h+=tarjeta(o); }); h+='</div>';
@@ -312,17 +317,18 @@ function detalle(o){
   o.ses.forEach(function(s){
     h+='<div class="ses"><div class="cuando">'+fechaLarga(s.d)+'</div>';
     if(s.escolar){ h+='<p class="nota" style="margin:6px 0 0">Función para institutos (centros educativos); no está a la venta general.</p></div>'; return; }
-    h+='<div class="nota">'+s.disp+' de '+s.total+' entradas libres'+(s.d<HOY?' · ya celebrada':'')+'</div>';
-    h+='<table><tr><th>Zona</th><th>Precio</th>'+(s.pctConv?'<th>Con convenio (−'+s.pctConv+' %)</th>':'')+'<th>Libres</th></tr>'+
-      s.zonas.map(function(z){ return '<tr><td>'+esc(z.n)+'</td><td class="num">'+rango(z.min,z.max)+'</td>'+(s.pctConv?'<td class="num conv">'+rango(Math.round(z.min*(100-s.pctConv)/100),Math.round(z.max*(100-s.pctConv)/100))+'</td>':'')+'<td class="num'+(z.disp<=0?' ag':'')+'">'+(z.disp<=0?'Agotado':z.disp)+'</td></tr>'; }).join('')+'</table>';
+    h+='<div class="nota">'+(s.total==null?'El teatro no publica cuántas entradas quedan':s.disp+' de '+s.total+' entradas libres')+(s.d<HOY?' · ya celebrada':'')+'</div>';
+    if(!s.zonas.length){ h+='<p class="nota" style="margin:6px 0 0">Precio no indicado: consúltalo en la web de venta.</p></div>'; return; }
+    h+='<table><tr><th>'+(s.total==null?'Entrada':'Zona')+'</th><th>Precio</th>'+(s.pctConv?'<th>Con convenio (−'+s.pctConv+' %)</th>':'')+'<th>Libres</th></tr>'+
+      s.zonas.map(function(z){ return '<tr><td>'+esc(z.n)+'</td><td class="num">'+rango(z.min,z.max)+'</td>'+(s.pctConv?'<td class="num conv">'+rango(Math.round(z.min*(100-s.pctConv)/100),Math.round(z.max*(100-s.pctConv)/100))+'</td>':'')+'<td class="num'+(z.disp!=null&&z.disp<=0?' ag':'')+'">'+(z.disp==null?'—':(z.disp<=0?'Agotado':z.disp))+'</td></tr>'; }).join('')+'</table>';
     if(s.dtos.length) h+='<p class="nota" style="margin:8px 0 0">Descuentos de convenio en esta función: '+s.dtos.map(function(d){return esc(d.n)+' −'+d.pct+' %'}).join(' · ')+'.</p>';
     h+='</div>';
   });
   if(o.precioOficial) h+='<p class="nota">Precio según la web oficial: '+esc(o.precioOficial)+'.</p>';
   if(o.avisoPrecio) h+='<p class="aviso">'+esc(o.avisoPrecio)+'</p>';
-  h+='<div class="acciones"><a class="pri" target="_blank" rel="noopener" href="'+esc(o.urlConvenio)+'">Comprar con convenio</a>'+
+  h+='<div class="acciones"><a class="pri" target="_blank" rel="noopener" href="'+esc(o.urlConvenio)+'">'+esc(o.etqCompra||'Comprar con convenio')+'</a>'+
      (o.urlCompra?'<a target="_blank" rel="noopener" href="'+esc(o.urlCompra)+'">Venta general</a>':'')+
-     (o.urlOficial?'<a target="_blank" rel="noopener" href="'+esc(o.urlOficial)+'">Ficha oficial completa</a>':'')+
+     (o.urlOficial?'<a target="_blank" rel="noopener" href="'+esc(o.urlOficial)+'">'+(o.etqCompra?'Ficha en la web del teatro':'Ficha oficial completa')+'</a>':'')+
      (o.urlDossier?'<a target="_blank" rel="noopener" href="'+esc(o.urlDossier)+'">Dossier (PDF)</a>':'')+'</div></div>';
   return h;
 }
