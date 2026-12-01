@@ -326,7 +326,7 @@ def lee_evento_avanti(i):
     ses = [{'fecha': '%s-%s-%sT%02d:%s:00' % (anio, mes, dia, int(h), mi), 'min': min(cents) if cents else None,
             'max': max(cents) if cents else None, 'disp': None, 'total': None, 'zonas': zonas, 'dtos': [], 'pctConv': 0}
            for h, mi in dict.fromkeys(horas)]
-    dur = re.search(r"(\d{2,3}) ?(?:min|')", cuerpo, re.I)
+    dur = re.search(r"(?<!\d)(\d{2,3}) ?(?:min|')", cuerpo, re.I)
     clave = [w for w in sin_tildes(' '.join(partes)).split() if len(w) > 3]
     # enlaces de compra: el teatro a veces deja el de otro evento, así que en los de
     # Entradium se exige que la dirección contenga una palabra del título
