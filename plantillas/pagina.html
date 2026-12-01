@@ -115,7 +115,7 @@ dialog::backdrop{background:rgba(15,10,8,.6)}
 footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--soft);font-size:13px}
 @media (max-width:640px){
   header.top h1{font-size:24px}.row .lbl{display:none}.rep{columns:1}.d-body{padding:16px}
-  .d-head{aspect-ratio:16/9}.row.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  .d-head{aspect-ratio:16/9}.row.chips{flex-wrap:wrap}
 }
 header.top,.bar-in,main,footer{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -123,7 +123,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ph.sin{aspect-ratio:auto;height:92px;justify-content:flex-end;padding-right:16px;font-size:64px;line-height:1}
 .d-head.sin{aspect-ratio:auto;height:64px}
 .card h3,.d-body h2,header.top h1,h2.mes{text-wrap:balance}
-.grid>*,.row>*{min-width:0}
+.grid>*{min-width:0}
+.chip,.btn,.seg{flex:none}
 .noof{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:6px;color:var(--soft)}
 @media (max-width:640px){ .bar{position:static} input[type=search]{flex-basis:100%} }
 @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
