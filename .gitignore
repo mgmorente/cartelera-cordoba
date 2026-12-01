@@ -1,0 +1,7 @@
+# estado local de cada ejecución (no hace falta en la web)
+datos/estado.json
+datos/novedades.json
+datos/pendientes.json
+datos/registro.log
+__pycache__/
+*.tmp
