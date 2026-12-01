@@ -8,13 +8,13 @@ Genera:
   index.html              la página (la que sirve GitHub Pages)
   datos/novedades.json    qué ha cambiado en esta ejecución
   datos/pendientes.json   obras nuevas sin ficha redactada
+  datos/avisos_pendientes.json   obras nuevas de las que aún no se ha avisado por correo
 
 Las fichas (argumento, reparto, género...) están en datos/fichas.json y se
 editan a mano. Solo usa la biblioteca estándar de Python.
 
 Uso:  python actualizar.py             solo regenera index.html
       python actualizar.py --publicar  además sube los cambios a GitHub
-      python actualizar.py --aviso-prueba  manda un aviso de prueba por correo (vía GitHub)
 """
 import datetime
 import html
@@ -34,7 +34,6 @@ JANTO = 'https://conveniosteatrocordoba.janto.es'
 PORTADA = JANTO + '/janto/main.php'
 GATEWAY = JANTO + '/repositorios/repo43r12/public/cgi/Gateway.php'
 OFICIAL = 'https://teatrocordoba.es'
-WEB = 'https://mgmorente.github.io/cartelera-cordoba/'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) cartelera-personal'
 DIAS_NUEVO = 14          # días que una obra recién aparecida luce la etiqueta «Nuevo»
 ID_NO_ES_OBRA = {'4034'}  # «Consulte sus entradas»
@@ -301,9 +300,6 @@ def escribe(plantilla, destino, obras, generado):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     ahora = datetime.datetime.now()
-    if '--aviso-prueba' in sys.argv:
-        escribe_aviso(ahora, 'Cartelera Córdoba: aviso de prueba', ['Así llegará el aviso cuando salga una obra nueva.'])
-        return publica(ahora)
     hoy = ahora.date().isoformat()
     janto = lee_janto()
     if len(janto) < 3:
@@ -325,6 +321,9 @@ def main():
     estado['ultima'] = ahora_d
     guarda_json('estado.json', estado)
     guarda_json('novedades.json', nov)
+    if nov['nuevas']:
+        # cola de avisos por correo: se vacía cuando el aviso se ha enviado
+        guarda_json('avisos_pendientes.json', lee_json('avisos_pendientes.json', []) + nov['nuevas'])
 
     generado = ahora.strftime('%Y-%m-%dT%H:%M:%S')
     escribe('pagina.html', ruta('index.html'), obras, generado)
@@ -338,26 +337,9 @@ def main():
             print('%s: %s' % (texto, '; '.join(nov[clave])))
     if nov['sin_ficha']:
         print('SIN FICHA: %s' % '; '.join(p['nombre'] for p in nov['sin_ficha']))
-    if nov['nuevas']:
-        escribe_aviso(ahora, 'Cartelera Córdoba: %d obra%s nueva%s' % ((len(nov['nuevas']),) + (('', '') if len(nov['nuevas']) == 1 else ('s', 's'))),
-                      ['- **%s** · %s' % (n['titulo'], ', '.join(f[:16].replace('T', ' ') for f in n['fechas'])) for n in nov['nuevas']])
     if '--publicar' in sys.argv:
         return publica(ahora)
     return 0
-
-
-def escribe_aviso(ahora, titulo, lineas):
-    """Deja un fichero en avisos/; al subirlo, GitHub abre una incidencia y avisa por correo."""
-    os.makedirs(ruta('avisos'), exist_ok=True)
-    with open(ruta('avisos', ahora.strftime('%Y-%m-%d-%H%M') + '.md'), 'w', encoding='utf-8', newline='
-') as f:
-        f.write('# %s
-
-%s
-
-Ver la cartelera: %s
-' % (titulo, '
-'.join(lineas), WEB))
 
 
 def git(*args):
