@@ -1,7 +1,7 @@
 # Cartelera de los teatros de Córdoba
 
-Guía personal, **no oficial**, de los espectáculos a la venta en el Gran Teatro y el Teatro Góngora de Córdoba.
-No tiene relación con el IMAE ni con los teatros; usa sus datos públicos y enlaza a sus páginas para comprar.
+Guía personal, **no oficial**, de los espectáculos a la venta en el Gran Teatro, el Teatro Góngora y el Teatro Avanti de Córdoba.
+No tiene relación con el IMAE, con el Teatro Avanti ni con ningún teatro; usa sus datos públicos y enlaza a sus páginas para comprar.
 
 - `index.html`: la página.
 - `actualizar.py`: la regenera leyendo fechas, precios y entradas libres (`--publicar` sube los cambios).
