@@ -1,0 +1,27 @@
+# Cuando se sube un fichero nuevo a avisos/, abre una incidencia.
+# GitHub envía entonces un correo al dueño del repositorio.
+name: Aviso de obras nuevas
+on:
+  push:
+    branches: [main]
+    paths: ['avisos/**']
+permissions:
+  contents: read
+  issues: write
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Abrir incidencia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DUENO: ${{ github.repository_owner }}
+        run: |
+          git diff --name-only --diff-filter=A HEAD~1 HEAD -- avisos/ | while read -r f; do
+            titulo=$(head -n 1 "$f" | sed 's/^# //')
+            { tail -n +2 "$f"; printf '\nAviso para @%s\n' "$DUENO"; } > cuerpo.md
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$titulo" --body-file cuerpo.md
+          done

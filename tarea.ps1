@@ -23,29 +23,8 @@ function Show-Aviso([string]$titulo, [string]$texto) {
     }
 }
 
-# Correo opcional: si existe datos\correo.txt con una direccion, el aviso se envia
-# tambien por email desde el Outlook de escritorio de este PC (sin guardar claves).
-function Send-Correo([string]$asunto, [string]$cuerpo) {
-    $fichero = Join-Path $dir 'datos\correo.txt'
-    if (-not (Test-Path $fichero)) { return }
-    $para = (Get-Content $fichero -TotalCount 1).Trim()
-    if (-not $para) { return }
-    try {
-        $outlook = New-Object -ComObject Outlook.Application
-        $m = $outlook.CreateItem(0)
-        $m.To = $para
-        $m.Subject = $asunto
-        $m.Body = $cuerpo + "`r`n`r`n" + $web
-        $m.Send()
-        Add-Content -Path $log -Value "Correo enviado." -Encoding utf8
-    } catch {
-        Add-Content -Path $log -Value ("No se pudo enviar el correo: " + $_.Exception.Message) -Encoding utf8
-    }
-}
-
 if ($PruebaAviso) {
     Show-Aviso 'Cartelera Cordoba: prueba' 'Asi se vera el aviso cuando salga una obra nueva.'
-    Send-Correo 'Cartelera Cordoba: prueba' 'Asi llegara el aviso cuando salga una obra nueva.'
     exit 0
 }
 
@@ -73,6 +52,5 @@ if ($salida -match 'NUEVAS: (\d+)' -and [int]$Matches[1] -gt 0) {
     $titulos = ($salida -split "`n" | Where-Object { $_ -match '^\s+\+ ' } | ForEach-Object { ($_ -replace '^\s+\+ ', '').Trim() }) -join '; '
     if ($n -eq 1) { $cab = 'Cartelera Cordoba: 1 obra nueva' } else { $cab = "Cartelera Cordoba: $n obras nuevas" }
     Show-Aviso $cab $titulos
-    Send-Correo $cab (($titulos -split '; ') -join "`r`n")
 }
 exit 0

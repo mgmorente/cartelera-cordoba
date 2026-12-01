@@ -5,4 +5,3 @@ datos/pendientes.json
 datos/registro.log
 __pycache__/
 *.tmp
-datos/correo.txt
