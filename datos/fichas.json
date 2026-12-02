@@ -1408,5 +1408,43 @@
    ]
   ],
   "resumen": "Andrés Torres, padre de cuatro hijos, cuenta lo que es verlos crecer hasta que se encierran en su cuarto y empiezan a hablar otro idioma. Humor para padres, sobre todo si tienen adolescentes en casa."
+ },
+ "ax-film-symphony-orchestra": {
+  "titulo": "Film Symphony Orchestra: Odisea",
+  "sub": "Gira «Odisea»",
+  "generos": [
+   "Música"
+  ],
+  "publico": "Todos los públicos",
+  "edad": "No recomendado para menores de 5 años",
+  "direccion": "Constantino Martínez-Orts (director de orquesta)",
+  "compania": "Film Symphony Orchestra",
+  "reparto": [
+   [
+    "Film Symphony Orchestra",
+    "orquesta"
+   ]
+  ],
+  "resumen": "Concierto de bandas sonoras de cine con orquesta sinfónica en directo, al aire libre. El programa de esta gira repasa, entre otras, El Señor de los Anillos, Star Wars, Juego de Tronos, Gladiator, Interstellar, Avatar, Los Goonies y Memorias de África. Dura más de dos horas y usa efectos de luz, por lo que no se recomienda a personas fotosensibles."
+ },
+ "ax-aguilera-y-meni": {
+  "titulo": "Aguilera y Meni: Nueva misión impro-sible",
+  "sub": "Humor e improvisación",
+  "generos": [
+   "Humor y monólogos"
+  ],
+  "publico": "Sin clasificar",
+  "compania": "Malvaloca Project",
+  "reparto": [
+   [
+    "Aguilera",
+    ""
+   ],
+   [
+    "Meni",
+    ""
+   ]
+  ],
+  "resumen": "El dúo cordobés de improvisación vuelve a la Axerquía con un espectáculo nuevo de principio a fin. No hay guion cerrado: las escenas se construyen sobre la marcha con lo que propone el público, así que cada noche es distinta."
  }
 }

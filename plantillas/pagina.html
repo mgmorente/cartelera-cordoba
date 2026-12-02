@@ -133,7 +133,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <body>
 <header class="top">
   <h1>Cartelera · Teatros de Córdoba</h1>
-  <p>Gran Teatro, Teatro Góngora y Teatro Avanti: todo lo que hay a la venta. Datos del <span id="fechaDatos"></span>. <span class="noof">Guía personal, no oficial</span></p>
+  <p>Gran Teatro, Teatro Góngora, Teatro de la Axerquía y Teatro Avanti: todo lo que hay a la venta. Datos del <span id="fechaDatos"></span>. <span class="noof">Guía personal, no oficial</span></p>
 </header>
 <div class="bar"><div class="bar-in">
   <div class="row">
@@ -158,7 +158,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div id="lista"></div>
 </main>
 <footer>
-  <p>Esta página no es del IMAE, del Teatro Avanti ni de ningún teatro: es una guía personal hecha con sus datos públicos. Gran Teatro y Teatro Góngora: fechas, precios y entradas libres del sistema de venta de convenios (Janto); argumento y reparto resumidos de teatrocordoba.es. Teatro Avanti: datos de teatroavanti.com, que no publica las entradas libres. Los precios «con convenio» son orientativos: aplican el descuento máximo de tu colectivo y se confirman al comprar. No se admite la entrada a menores de 5 años salvo en los espectáculos infantiles.</p>
+  <p>Esta página no es del IMAE, del Teatro Avanti ni de ningún teatro: es una guía personal hecha con sus datos públicos. Gran Teatro y Teatro Góngora: fechas, precios y entradas libres del sistema de venta de convenios (Janto); argumento y reparto resumidos de teatrocordoba.es. Teatro Avanti: datos de teatroavanti.com. Teatro de la Axerquía: datos de teatrocordoba.es; sus entradas las venden promotores externos. De estas dos salas no se publican las entradas libres. Los precios «con convenio» son orientativos: aplican el descuento máximo de tu colectivo y se confirman al comprar. No se admite la entrada a menores de 5 años salvo en los espectáculos infantiles.</p>
 </footer>
 <dialog id="dlg" aria-labelledby="dTitulo"><div id="dCont"></div></dialog>
 
@@ -317,7 +317,7 @@ function detalle(o){
   o.ses.forEach(function(s){
     h+='<div class="ses"><div class="cuando">'+fechaLarga(s.d)+'</div>';
     if(s.escolar){ h+='<p class="nota" style="margin:6px 0 0">Función para institutos (centros educativos); no está a la venta general.</p></div>'; return; }
-    h+='<div class="nota">'+(s.total==null?'El teatro no publica cuántas entradas quedan':s.disp+' de '+s.total+' entradas libres')+(s.d<HOY?' · ya celebrada':'')+'</div>';
+    h+='<div class="nota">'+(s.total==null?'No se publica cuántas entradas quedan':s.disp+' de '+s.total+' entradas libres')+(s.d<HOY?' · ya celebrada':'')+'</div>';
     if(!s.zonas.length){ h+='<p class="nota" style="margin:6px 0 0">Precio no indicado: consúltalo en la web de venta.</p></div>'; return; }
     h+='<table><tr><th>'+(s.total==null?'Entrada':'Zona')+'</th><th>Precio</th>'+(s.pctConv?'<th>Con convenio (−'+s.pctConv+' %)</th>':'')+'<th>Libres</th></tr>'+
       s.zonas.map(function(z){ return '<tr><td>'+esc(z.n)+'</td><td class="num">'+rango(z.min,z.max)+'</td>'+(s.pctConv?'<td class="num conv">'+rango(Math.round(z.min*(100-s.pctConv)/100),Math.round(z.max*(100-s.pctConv)/100))+'</td>':'')+'<td class="num'+(z.disp!=null&&z.disp<=0?' ag':'')+'">'+(z.disp==null?'—':(z.disp<=0?'Agotado':z.disp))+'</td></tr>'; }).join('')+'</table>';

@@ -6,6 +6,8 @@ Fuentes:
     y entradas libres; teatrocordoba.es solo para las obras que aún no tienen ficha.
   - Teatro Avanti: su web (teatroavanti.com) para fechas, horas y precios. No
     publica entradas libres.
+  - Teatro de la Axerquía: la página de la sala en teatrocordoba.es. Sus
+    espectáculos los venden promotores externos; tampoco hay entradas libres.
 
 Genera:
   index.html              la página (la que sirve GitHub Pages)
@@ -41,9 +43,11 @@ AVANTI = 'https://www.teatroavanti.com'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) cartelera-personal'
 DIAS_NUEVO = 14          # días que una obra recién aparecida luce la etiqueta «Nuevo»
 ID_NO_ES_OBRA = {'4034'}  # «Consulte sus entradas»
+EXTERNAS = {'av': 'Teatro Avanti', 'ax': 'Teatro de la Axerquía'}  # prefijo de id -> fuente que no es Janto
 
 SALA = {'GTG': ('Teatro Góngora', 'C/ Jesús y María, 10'), 'GTC': ('Gran Teatro', 'Avda. del Gran Capitán, 3'),
-        'AVA': ('Teatro Avanti', 'C/ María Auxiliadora')}
+        'AVA': ('Teatro Avanti', 'C/ María Auxiliadora'),
+        'AXE': ('Teatro de la Axerquía', 'Avda. Menéndez Pidal')}
 CICLO = {'NAVIDAD': 'Navidad', 'TEATRO': '', 'TEATRO CLÁSICO': 'Teatro clásico', 'CICLO MUJER': 'Ciclo Mujer',
          'CICLO VAMOS AL TEATRO': 'Vamos al teatro', 'CICLO ANDALUCES DE AHORA': 'Andaluces de ahora',
          'LÍRICA-ÓPERA': 'Lírica-Ópera'}
@@ -350,6 +354,61 @@ def lee_evento_avanti(i):
                      'texto': desc.strip()}}
 
 
+# ---------------------------------------------------------------- Teatro de la Axerquía
+
+def lee_axerquia():
+    """Devuelve {'ax-<slug>': {...}} con lo anunciado en la página de la sala en la web oficial."""
+    t = pide(OFICIAL + '/teatro/teatro-de-la-axerquia/')
+    obras = {}
+    for url in dict.fromkeys(re.findall(r'https://teatrocordoba\.es/espectaculo/[a-z0-9-]+/', t)):
+        try:
+            o = lee_evento_axerquia(url)
+        except Exception as e:
+            print('  aviso: no pude leer %s: %s' % (url, e))
+            continue
+        if o:
+            obras['ax-' + url.rstrip('/').rsplit('/', 1)[-1]] = o
+        time.sleep(0.3)
+    return obras
+
+
+def lee_evento_axerquia(url):
+    t = pide(url)
+    x = texto_plano(re.sub(r'<nav.*?</nav>', '', t, flags=re.S))
+    i = x.find('Buscar:\n')
+    cab = x[i + 8:].split('\n') if i >= 0 else []
+    if 'Comprar Entradas' not in cab[:14] or 'Axerqu' not in ' '.join(cab[:14]):
+        return None
+    cab = cab[:cab.index('Comprar Entradas')]
+    sala = next(n for n, l in enumerate(cab) if 'Axerqu' in l)
+    ft = re.search(r'Ficha técnica(.*?)Espectáculos relacionados', x, re.S)
+    ft = ft.group(1) if ft else ''
+    f = re.search(r'(\d\d)/(\d\d)/(\d{4})', ft)
+    hora = re.search(r'(\d{1,2})[:.](\d\d) ?h', ' '.join(cab[sala:])) or re.search(r'(\d{1,2}):(\d\d)', ft[f.end():] if f else '')
+    if not f or not hora:
+        return None
+    precio = next((l for l in cab[sala:] if '€' in l), '')
+    cents = [int(round(float(v.replace(',', '.')) * 100)) for v in re.findall(r'(\d+(?:[.,]\d+)?) ?€', precio)]
+    zonas = [{'n': 'Según zona' if len(set(cents)) > 1 else 'Entrada', 'min': min(cents), 'max': max(cents), 'disp': None}] if cents else []
+    og = dict(re.findall(r'<meta property="og:(\w+)" content="([^"]*)"', t))
+    cuerpo = re.search(r'\nCOMPRAR ENTRADAS\nInformación\n(.*?)\nCondiciones de Venta y Acceso\n', x, re.S)
+    cuerpo = cuerpo.group(1) if cuerpo else ''
+    # solo vale un enlace a la venta de ESTE espectáculo; los `main.php?Nivel=Evento` de la
+    # web oficial son del menú y salen en todas las páginas
+    compra = re.findall(r'href="(https?://[a-z0-9.-]+/espectaculo/[^"]+)"', re.sub(r'https://teatrocordoba\.es/', '', t))
+    return {'nombre': limpio(cab[0]), 'rec': 'AXE', 'tipo': '', 'desc': [],
+            'sesiones': [{'fecha': '%s-%s-%sT%02d:%s:00' % (f.group(3), f.group(2), f.group(1), int(hora.group(1)), hora.group(2)),
+                          'min': min(cents) if cents else None, 'max': max(cents) if cents else None, 'disp': None,
+                          'total': None, 'zonas': zonas, 'dtos': [], 'pctConv': 0}],
+            'auto': {'titulo': titulo_capitalizado(cab[0]), 'sub': ' · '.join(cab[1:sala]),
+                     'generos': ['Sin clasificar'], 'publico': 'Sin clasificar', 'edad': '', 'autor': '',
+                     'direccion': '', 'compania': '', 'reparto': [], 'equipo': [], 'duracion': None,
+                     'img': og.get('image', ''), 'urlOficial': url, 'urlDossier': '', 'urlCompra': '',
+                     'precioOficial': '', 'urlConvenio': compra[0] if compra else url,
+                     'etqCompra': 'Comprar entradas' if compra else 'Venta en la web oficial',
+                     'texto': cuerpo.strip()}}
+
+
 # ---------------------------------------------------------------- montaje
 
 def monta(janto, fichas, estado, hoy):
@@ -357,13 +416,14 @@ def monta(janto, fichas, estado, hoy):
     obras, nuevas = [], []
     vistos = estado.setdefault('vistos', {})
     # la primera vez que se lee una fuente no se avisa de todo su catálogo
-    estrena = {True: not any(k.startswith('av') for k in vistos),
-               False: not any(not k.startswith('av') for k in vistos)}
+    def fuente(k):
+        return k[:2] if k[:2] in EXTERNAS else 'janto'
+    estrena = {f: not any(fuente(k) == f for k in vistos) for f in list(EXTERNAS) + ['janto']}
     for eid, j in janto.items():
-        es_avanti = eid.startswith('av')
+        es_avanti = fuente(eid) != 'janto'   # fuente externa: sin aforo y con datos básicos en j['auto']
         if eid not in vistos:
-            vistos[eid] = {'nombre': j['nombre'], 'desde': None if estrena[es_avanti] else hoy}
-            if not estrena[es_avanti]:
+            vistos[eid] = {'nombre': j['nombre'], 'desde': None if estrena[fuente(eid)] else hoy}
+            if not estrena[fuente(eid)]:
                 nuevas.append(eid)
         f = fichas.get(eid)
         if es_avanti:
@@ -428,18 +488,20 @@ def main():
     if len(janto) < 3:
         print('ERROR: la venta de convenios devolvió %d obras; no toco la página.' % len(janto))
         return 2
-    try:
-        avanti = lee_avanti()
-        if not avanti:
-            raise RuntimeError('la web no lista ningún evento')
-        guarda_json('avanti_cache.json', avanti)
-    except Exception as e:
-        avanti = lee_json('avanti_cache.json', {})
-        print('  aviso: no pude leer el Teatro Avanti (%s); uso los %d eventos de la última vez.' % (e, len(avanti)))
     ahora_iso = ahora.strftime('%Y-%m-%dT%H:%M')
-    for k, v in avanti.items():
-        if any(s['fecha'] >= ahora_iso for s in v['sesiones']):
-            janto[k] = v
+    for cache, lector, nombre, puede_estar_vacia in (('avanti_cache.json', lee_avanti, 'Teatro Avanti', False),
+                                                     ('axerquia_cache.json', lee_axerquia, 'Teatro de la Axerquía', True)):
+        try:
+            externas = lector()
+            if not externas and not puede_estar_vacia:
+                raise RuntimeError('la web no lista ningún evento')
+            guarda_json(cache, externas)
+        except Exception as e:
+            externas = lee_json(cache, {})
+            print('  aviso: no pude leer el %s (%s); uso los %d eventos de la última vez.' % (nombre, e, len(externas)))
+        for k, v in externas.items():
+            if any(s['fecha'] >= ahora_iso for s in v['sesiones']):
+                janto[k] = v
     fichas = lee_json('fichas.json', {})
     estado = lee_json('estado.json', {})
     antes = estado.get('ultima', {})
