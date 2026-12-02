@@ -151,7 +151,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   </div>
   <div class="row chips"><span class="lbl">Género</span><span id="fGenero" class="row chips"></span></div>
   <div class="row chips"><span class="lbl">Mes</span><span id="fMes" class="row chips"></span></div>
-  <div class="row chips"><span class="lbl">Sala</span><span id="fSala" class="row chips"></span><span class="lbl" style="margin-left:10px">Público</span><span id="fPublico" class="row chips"></span></div>
+  <div class="row chips"><span class="lbl">Sala</span><span id="fSala" class="row chips"></span><span class="lbl" style="margin-left:10px">Público</span><span id="fPublico" class="row chips"></span><span class="lbl" style="margin-left:10px">Precio</span><span id="fConv" class="row chips"></span></div>
 </div></div>
 <main>
   <p class="count" id="count"></p>
@@ -194,6 +194,7 @@ OBRAS.forEach(function(o){
   o.min = conPrecio.length? Math.min.apply(null,conPrecio.map(function(s){return s.min})) : null;
   o.max = conPrecio.length? Math.max.apply(null,conPrecio.map(function(s){return s.max})) : null;
   o.minConv = conPrecio.length? Math.min.apply(null,conPrecio.map(function(s){return s.minConv||s.min})) : null;
+  o.conConvenio = o.minConv!=null && o.minConv<o.min;
   o.sinAforo = o.gen.some(function(s){return s.total==null});
   o.disp = o.gen.reduce(function(a,s){return a+(s.disp||0)},0);
   o.total = o.gen.reduce(function(a,s){return a+(s.total||0)},0);
@@ -204,7 +205,7 @@ OBRAS.forEach(function(o){
 OBRAS = OBRAS.filter(function(o){return !o.pasada});
 
 // Estado (se guarda en la URL y en el navegador)
-var E = {q:'', gen:[], mes:[], sala:[], pub:[], orden:'fecha', vista:'tarjetas'};
+var E = {q:'', gen:[], mes:[], sala:[], pub:[], conv:[], orden:'fecha', vista:'tarjetas'};
 function leeEstado(){
   try{ var j=JSON.parse(localStorage.getItem('cartelera-estado')||'{}'); for(var k in E) if(j[k]!=null) E[k]=j[k]; }catch(e){}
   var m = location.hash.match(/^#obra-(\w+)$/); return m? m[1] : null;
@@ -217,6 +218,7 @@ function guardaEstado(obra){
 function cuenta(campo,val){ return OBRAS.filter(function(o){
   if(campo==='gen') return o.generos.indexOf(val)>=0;
   if(campo==='mes') return o.gen.some(function(s){return claveMes(s.d)===val});
+  if(campo==='conv') return o.conConvenio;
   if(campo==='sala') return o.sala===val;
   return o.publico===val; }).length; }
 function claveMes(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); }
@@ -236,7 +238,7 @@ function pintaFiltros(){
   gens.sort(function(a,b){return cuenta('gen',b)-cuenta('gen',a)}); meses.sort(); salas.sort(); pubs.sort();
   chips('fGenero','gen',gens);
   chips('fMes','mes',meses,function(k){ var p=k.split('-'); return MES3[+p[1]-1]+' '+p[0].slice(2); });
-  chips('fSala','sala',salas); chips('fPublico','pub',pubs);
+  chips('fSala','sala',salas); chips('fPublico','pub',pubs); chips('fConv','conv',['Con convenio']);
   $('q').value=E.q; $('orden').value=E.orden;
   $('vTarjetas').setAttribute('aria-pressed',E.vista==='tarjetas'); $('vAgenda').setAttribute('aria-pressed',E.vista==='agenda');
 }
@@ -249,6 +251,7 @@ function filtra(){
     if(E.mes.length && !o.gen.some(function(s){return E.mes.indexOf(claveMes(s.d))>=0})) return false;
     if(E.sala.length && E.sala.indexOf(o.sala)<0) return false;
     if(E.pub.length && E.pub.indexOf(o.publico)<0) return false;
+    if(E.conv.length && !o.conConvenio) return false;
     return true;
   });
   var ord = {fecha:function(a,b){return a.prox.d-b.prox.d}, precio:function(a,b){return (a.min==null?1e9:a.min)-(b.min==null?1e9:b.min)||a.prox.d-b.prox.d},
@@ -362,7 +365,7 @@ $('q').addEventListener('input',function(){ E.q=this.value; guardaEstado(null); 
 $('orden').addEventListener('change',function(){ E.orden=this.value; guardaEstado(null); pinta(); });
 $('vTarjetas').addEventListener('click',function(){ E.vista='tarjetas'; guardaEstado(null); pintaFiltros(); pinta(); });
 $('vAgenda').addEventListener('click',function(){ E.vista='agenda'; guardaEstado(null); pintaFiltros(); pinta(); });
-$('limpiar').addEventListener('click',function(){ E={q:'',gen:[],mes:[],sala:[],pub:[],orden:'fecha',vista:E.vista}; guardaEstado(null); pintaFiltros(); pinta(); });
+$('limpiar').addEventListener('click',function(){ E={q:'',gen:[],mes:[],sala:[],pub:[],conv:[],orden:'fecha',vista:E.vista}; guardaEstado(null); pintaFiltros(); pinta(); });
 
 var inicial = leeEstado();
 pintaFiltros(); pinta();
