@@ -7,3 +7,4 @@ __pycache__/
 *.tmp
 datos/avisos_pendientes.json
 datos/avanti_cache.json
+datos/axerquia_cache.json
